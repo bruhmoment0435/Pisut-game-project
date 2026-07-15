@@ -267,17 +267,19 @@ const state = {
   },
   notes: [],
   messageTimer: 0,
+  effects: [],
+  screenEffect: null,
   uiCache: {
     statsHtml: "",
     objectivesKey: "",
     objectiveGuideKey: "",
   },
   objectives: [
-    { text: "Search the campus for a way out", done: false },
+    { text: "Begin your escape by searching the school grounds", done: false },
     { text: "Find the dormitory key in the courtyard", done: false },
-    { text: "Break the chapel, science, and archive seals", done: false },
-    { text: "Collect sacred jasmine charms", done: false },
-    { text: "Face the vengeful senior spirit in the assembly hall", done: false },
+    { text: "Break the three major seals around the campus", done: false },
+    { text: "Collect all 3 sacred jasmine charms", done: false },
+    { text: "Confront the senior spirit in the assembly hall", done: false },
   ],
 };
 
@@ -390,6 +392,82 @@ function setMessage(text, duration = 2.2) {
   state.messageTimer = duration;
 }
 
+function spawnBurstEffect(x, y, config = {}) {
+  const {
+    color = "#f0dfbd",
+    ringColor = color,
+    count = 10,
+    speedMin = 28,
+    speedMax = 88,
+    life = 0.55,
+    sizeMin = 2,
+    sizeMax = 5,
+    ringStart = 10,
+    ringEnd = 42,
+  } = config;
+
+  const particles = [];
+  for (let index = 0; index < count; index += 1) {
+    const angle = (Math.PI * 2 * index) / count + Math.random() * 0.28;
+    const speed = speedMin + Math.random() * (speedMax - speedMin);
+    particles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      life,
+      maxLife: life,
+      size: sizeMin + Math.random() * (sizeMax - sizeMin),
+      color,
+    });
+  }
+
+  state.effects.push({
+    type: "burst",
+    x,
+    y,
+    life,
+    maxLife: life,
+    ringColor,
+    ringStart,
+    ringEnd,
+    particles,
+  });
+}
+
+function triggerScreenEffect(color, duration, strength = 1) {
+  state.screenEffect = {
+    color,
+    duration,
+    timer: duration,
+    strength,
+  };
+}
+
+function updateEffects(dt) {
+  state.effects = state.effects.filter((effect) => {
+    effect.life -= dt;
+
+    if (effect.type === "burst") {
+      for (const particle of effect.particles) {
+        particle.x += particle.vx * dt;
+        particle.y += particle.vy * dt;
+        particle.vx *= 0.92;
+        particle.vy *= 0.92;
+      }
+    }
+
+    return effect.life > 0;
+  });
+
+  if (state.screenEffect) {
+    state.screenEffect.timer -= dt;
+    if (state.screenEffect.timer <= 0) {
+      state.screenEffect = null;
+    }
+  }
+}
+
 function addNote(text) {
   if (!state.notes.includes(text)) {
     state.notes.push(text);
@@ -400,8 +478,8 @@ function addNote(text) {
 function getObjectiveGuide() {
   if (!state.started) {
     return {
-      text: "Choose a difficulty to begin the night.",
-      hint: "Normal keeps the current balance. Hard mode adds 50% monster damage and leaves only half the shrines active.",
+      text: "Choose a difficulty, then start by searching the courtyard.",
+      hint: "Normal is the easier first run. After the game starts, use WASD to move and press E on doors, shrines, and important objects.",
     };
   }
 
@@ -415,62 +493,62 @@ function getObjectiveGuide() {
   if (!state.flags.dormKey) {
     return {
       text: "Find the dormitory key in the Rain Courtyard.",
-      hint: "Search the south-east side of the Rain Courtyard. Look for a small green object beside the lower path.",
+      hint: "Search the south-east side of the courtyard. Move close to the small green object and press E to pick it up.",
     };
   }
 
   if (!state.flags.chapelSealOpen) {
     return {
-      text: "Break the chapel seal in the Spirit Shrine Room.",
-      hint: "From the courtyard, use the north-central doorway to reach the Spirit Shrine Room. The red seal is at the far north; it needs ritual paper.",
+      text: "Break the seal in the Spirit Shrine Room.",
+      hint: "Use the north-central courtyard door, then press E at the red seal in the north of the room. You need ritual paper first.",
     };
   }
 
   if (!state.flags.labSealOpen) {
     return {
-      text: "Break the science seal in the Science Building.",
-      hint: "Enter the Science Building from the north-east of the courtyard. The red seal is at the far north-east of that room.",
+      text: "Break the seal in the Science Building.",
+      hint: "Enter from the north-east side of the courtyard. The red seal is in the far north-east corner of the room.",
     };
   }
 
   if (!state.flags.archiveSealOpen) {
     return {
-      text: "Break the archive seal in the Flooded Archive.",
-      hint: "Take the north-east exit from the Science Building into the Flooded Archive. The final red seal waits in its north-east corner.",
+      text: "Break the seal in the Flooded Archive.",
+      hint: "From the Science Building, go through the north-east door. The final red seal is waiting in the archive's north-east corner.",
     };
   }
 
   if (!state.flags.vowTaken) {
     return {
-      text: "Make a vow at the memorial stone to unlock the true ending.",
-      hint: "Stay in the Flooded Archive and search the lower middle of the room for the memorial stone.",
+      text: "Make a vow at the memorial stone.",
+      hint: "Stay in the Flooded Archive, go to the lower middle of the room, and press E at the memorial stone.",
     };
   }
 
   if (!state.flags.bossStarted) {
     return {
-      text: "Confront the senior spirit at the Assembly Hall stage.",
-      hint: "Return to the courtyard, then use the south-east exit to enter the Assembly Hall. Interact with the stage near the right side of the room.",
+      text: "Start the final confrontation in the Assembly Hall.",
+      hint: "Return to the courtyard, enter the Assembly Hall from the south-east door, then press E at the stage on the right side.",
     };
   }
 
   if (!state.flags.bossWeakened) {
     return {
-      text: "Weaken the senior spirit on the Assembly Hall stage.",
-      hint: "With all three jasmine charms, stand close to the stage while the spirit is active. Your charms will weaken the curse there.",
+      text: "Weaken the senior spirit at the stage.",
+      hint: "With all 3 jasmine charms collected, stay close to the stage while the spirit is active.",
     };
   }
 
   if (state.player.ritualPaper > 0) {
     return {
-      text: "Burn ritual paper beside the weakened spirit to release it.",
-      hint: "Lure the spirit within a few steps, then press Q. Ritual paper briefly protects you; use it while you are near the stage.",
+      text: "Use ritual paper beside the weakened spirit.",
+      hint: "Lure the spirit close to you near the stage, then press Q. Ritual paper briefly protects you and finishes the rite.",
     };
   }
 
   return {
-    text: "Find ritual paper before finishing the weakened spirit.",
-    hint: "The Old Canteen may have a spare bundle under a rusted lunch tray. Return there through the Rain Courtyard.",
+    text: "Find ritual paper before finishing the fight.",
+    hint: "Check the Old Canteen. A spare bundle is hidden under a rusted lunch tray there.",
   };
 }
 
@@ -544,6 +622,17 @@ function saveGame(shrine) {
     flags: { ...state.flags },
     notes: [...state.notes],
   };
+  spawnBurstEffect(shrine.x, shrine.y, {
+    color: "#f6d58e",
+    ringColor: "rgba(246, 213, 142, 0.9)",
+    count: 12,
+    speedMin: 22,
+    speedMax: 76,
+    life: 0.8,
+    ringStart: 14,
+    ringEnd: 58,
+  });
+  triggerScreenEffect("246, 213, 142", 0.28, 0.22);
   addNote("A small Buddhist shrine steadies your breathing. You can continue from here.");
   setMessage("The shrine accepts your prayer. Progress saved.");
 }
@@ -699,6 +788,19 @@ function takeDamage(amount, entity) {
   }
   state.player.hp -= amount;
   state.player.safeTimer = 1.4;
+  spawnBurstEffect(state.player.x, state.player.y, {
+    color: "#d85b5b",
+    ringColor: "rgba(216, 91, 91, 0.88)",
+    count: 11,
+    speedMin: 45,
+    speedMax: 120,
+    life: 0.42,
+    sizeMin: 2,
+    sizeMax: 4,
+    ringStart: 8,
+    ringEnd: 34,
+  });
+  triggerScreenEffect("170, 32, 32", 0.22, 0.45);
   setMessage(`${getEntityName(entity)} strikes you. -${amount} HP.`);
   if (state.player.hp <= 0) {
     startDeathSequence(entity);
@@ -712,6 +814,19 @@ function useRitualPaper() {
   }
   state.player.ritualPaper -= 1;
   state.player.safeTimer = 2.5;
+  spawnBurstEffect(state.player.x, state.player.y, {
+    color: "#f5efe2",
+    ringColor: "rgba(245, 239, 226, 0.96)",
+    count: 16,
+    speedMin: 40,
+    speedMax: 110,
+    life: 0.7,
+    sizeMin: 2,
+    sizeMax: 5,
+    ringStart: 12,
+    ringEnd: 76,
+  });
+  triggerScreenEffect("245, 239, 226", 0.2, 0.3);
   setMessage("Ritual paper burns bright. Nearby spirits recoil.");
   for (const entity of activeEntities()) {
     const dist = Math.hypot(entity.x - state.player.x, entity.y - state.player.y);
@@ -833,7 +948,7 @@ function initWorld() {
 
   createShrine("courtyard", 120, 120);
   // Keep the shrine and its save spawn point (34px below it) on walkable tiles.
-  createShrine("shrine", 456, 312);
+  createShrine("shrine", 456, 264);
   createShrine("canteen", 456, 312);
   createShrine("assembly", 840, 408);
 
@@ -994,12 +1109,12 @@ function startGameWithDifficulty(difficultyId) {
   applyDifficultySettings();
   updateObjectives();
   updateObjectiveGuide();
-  notesEl.textContent = "Rain hits the old dorm roofs. The gate is locked. The school is now split into separate rooms.";
+  notesEl.textContent = "You are trapped inside the school. Search the courtyard first, use E to interact, and save at shrines whenever you can.";
   addNote("Your soaked school uniform clings to your skin as you wake inside the locked campus. Familiar faces move in the rain, but none of them breathe.");
   setMessage(
     difficultyId === "hard"
-      ? "Hard mode: the campus feels less forgiving. Search the courtyard."
-      : "Search the courtyard. The school is already awake."
+      ? "Hard mode: search the courtyard, use E on doors and objects, and save often at shrines."
+      : "Search the courtyard first. Use E on doors and objects, and save at shrines."
   );
 }
 
@@ -1224,19 +1339,6 @@ function resolveEnding() {
 }
 
 function processAutomaticTransitions() {
-  if (state.transitionCooldown > 0) {
-    return;
-  }
-  for (const exit of activeExits()) {
-    if (exit.id === state.blockedExitId) {
-      continue;
-    }
-    const dist = Math.hypot(exit.x - state.player.x, exit.y - state.player.y);
-    if (dist < 26) {
-      moveToRoom(exit.targetRoomId, exit.targetX, exit.targetY, exit.message);
-      return;
-    }
-  }
 }
 
 function drawTile(tx, ty, ch) {
@@ -1370,7 +1472,7 @@ function drawNearbyObjectLabels() {
 
   for (const exit of activeExits()) {
     if (Math.hypot(exit.x - state.player.x, exit.y - state.player.y) <= labelDistance) {
-      drawWorldLabel(exit.x, exit.y - 24, `Door to ${rooms[exit.targetRoomId].name}`, "#c6dee8");
+      drawWorldLabel(exit.x, exit.y - 24, `Press E: Door to ${rooms[exit.targetRoomId].name}`, "#c6dee8");
     }
   }
 
@@ -1395,6 +1497,34 @@ function drawNearbyObjectLabels() {
     }
     drawWorldLabel(item.x, item.y - 24, item.label, "#dce7cb");
   }
+}
+
+function drawEffects() {
+  for (const effect of state.effects) {
+    if (effect.type !== "burst") {
+      continue;
+    }
+
+    const progress = 1 - effect.life / effect.maxLife;
+    const ringRadius = effect.ringStart + (effect.ringEnd - effect.ringStart) * progress;
+    ctx.strokeStyle = effect.ringColor;
+    ctx.globalAlpha = Math.max(0, 1 - progress);
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(effect.x, effect.y, ringRadius, 0, Math.PI * 2);
+    ctx.stroke();
+
+    for (const particle of effect.particles) {
+      const particleAlpha = Math.max(0, particle.life ? effect.life / effect.maxLife : 0);
+      ctx.fillStyle = particle.color;
+      ctx.globalAlpha = particleAlpha;
+      ctx.beginPath();
+      ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  ctx.globalAlpha = 1;
 }
 
 function drawWorld() {
@@ -1460,6 +1590,7 @@ function drawWorld() {
     ctx.stroke();
   }
 
+  drawEffects();
   drawNearbyObjectLabels();
 
   drawPlayer();
@@ -1474,6 +1605,12 @@ function drawWorld() {
   ctx.restore();
   drawLineOfSightFog(camera);
   drawRoomLabel();
+
+  if (state.screenEffect) {
+    const alpha = (state.screenEffect.timer / state.screenEffect.duration) * state.screenEffect.strength;
+    ctx.fillStyle = `rgba(${state.screenEffect.color}, ${alpha})`;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
 
   if (nearestThreatDistance() < 130) {
     ctx.fillStyle = `rgba(180, 30, 30, ${0.15 + Math.sin(state.elapsed * 12) * 0.05})`;
@@ -2011,20 +2148,22 @@ function loop(ts) {
   } else if (!state.ending && !state.death) {
     state.elapsed += dt;
     state.messageTimer = Math.max(0, state.messageTimer - dt);
+    updateEffects(dt);
     updatePlayer(dt);
     updateEntities(dt);
     updateShrines();
     updateBoss(dt);
     updateRain(dt);
-    processAutomaticTransitions();
   } else if (state.death) {
     state.death.timer += dt;
+    updateEffects(dt);
     updateRain(dt);
     if (state.death.timer >= 2.6) {
       finishDeathSequence();
     }
   } else {
     state.endingTimer += dt;
+    updateEffects(dt);
   }
 
   drawWorld();
@@ -2078,6 +2217,6 @@ hintButton.addEventListener("click", showHint);
 initWorld();
 updateObjectives();
 updateObjectiveGuide();
-notesEl.textContent = "Choose a difficulty to begin.";
-setMessage("Select normal or hard mode.");
+notesEl.textContent = "Choose a difficulty to begin. On your first run, Normal is recommended.";
+setMessage("Select a difficulty. After that, search the courtyard and press E to interact.");
 requestAnimationFrame(loop);
