@@ -365,6 +365,26 @@ function findSafeArrival(roomId, x, y, size = state.player.size) {
   return { x, y };
 }
 
+function placePlayerInRoom(roomId, x, y) {
+  const arrival = findSafeArrival(roomId, x, y);
+  state.currentRoomId = roomId;
+  state.player.x = arrival.x;
+  state.player.y = arrival.y;
+  return arrival;
+}
+
+function ensurePlayerOnWalkableGround() {
+  if (!collidesWall(state.player.x, state.player.y, state.player.size)) {
+    return false;
+  }
+
+  const arrival = findSafeArrival(state.currentRoomId, state.player.x, state.player.y);
+  state.player.x = arrival.x;
+  state.player.y = arrival.y;
+  state.blockedExitId = null;
+  return true;
+}
+
 function setMessage(text, duration = 2.2) {
   messageEl.textContent = text;
   state.messageTimer = duration;
@@ -513,10 +533,11 @@ function activeDoors() {
 }
 
 function saveGame(shrine) {
+  const savePosition = findSafeArrival(shrine.roomId, shrine.x, shrine.y + 34);
   state.save = {
     roomId: shrine.roomId,
-    x: shrine.x,
-    y: shrine.y + 34,
+    x: savePosition.x,
+    y: savePosition.y,
     hp: state.player.hp,
     ritualPaper: state.player.ritualPaper,
     charms: state.player.charms,
@@ -613,9 +634,6 @@ function buildRoomBackground(room) {
 }
 
 function loadSave() {
-  state.currentRoomId = state.save.roomId;
-  state.player.x = state.save.x;
-  state.player.y = state.save.y;
   state.player.hp = state.save.hp;
   state.player.ritualPaper = state.save.ritualPaper;
   state.player.charms = state.save.charms;
@@ -624,6 +642,7 @@ function loadSave() {
   state.notes = [...state.save.notes];
   notesEl.textContent = state.notes.join("\n\n");
   syncWorldFlags();
+  placePlayerInRoom(state.save.roomId, state.save.x, state.save.y);
 }
 
 function getEntityName(entity) {
@@ -736,10 +755,7 @@ function interact() {
 
 function moveToRoom(roomId, x, y, message) {
   const previousRoomId = state.currentRoomId;
-  const arrival = findSafeArrival(roomId, x, y);
-  state.currentRoomId = roomId;
-  state.player.x = arrival.x;
-  state.player.y = arrival.y;
+  const arrival = placePlayerInRoom(roomId, x, y);
   state.transitionCooldown = 0.45;
   state.blockedExitId = null;
 
@@ -989,6 +1005,7 @@ function startGameWithDifficulty(difficultyId) {
 
 function updatePlayer(dt) {
   const player = state.player;
+  ensurePlayerOnWalkableGround();
   let dx = 0;
   let dy = 0;
 
@@ -1333,6 +1350,53 @@ function drawLineOfSightFog(camera) {
   ctx.restore();
 }
 
+function drawWorldLabel(x, y, text, color = "#efe5d2") {
+  ctx.save();
+  ctx.font = "bold 11px Trebuchet MS";
+  ctx.textAlign = "center";
+  const width = Math.ceil(ctx.measureText(text).width) + 14;
+  ctx.fillStyle = "rgba(6, 10, 14, 0.82)";
+  ctx.beginPath();
+  ctx.roundRect(x - width / 2, y - 11, width, 18, 8);
+  ctx.fill();
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y + 2);
+  ctx.restore();
+  ctx.textAlign = "left";
+}
+
+function drawNearbyObjectLabels() {
+  const labelDistance = 170;
+
+  for (const exit of activeExits()) {
+    if (Math.hypot(exit.x - state.player.x, exit.y - state.player.y) <= labelDistance) {
+      drawWorldLabel(exit.x, exit.y - 24, `Door to ${rooms[exit.targetRoomId].name}`, "#c6dee8");
+    }
+  }
+
+  for (const door of activeDoors()) {
+    if (!door.locked) {
+      continue;
+    }
+    if (Math.hypot(door.x - state.player.x, door.y - state.player.y) <= labelDistance) {
+      drawWorldLabel(door.x, door.y - 28, "Locked door", "#dfb38b");
+    }
+  }
+
+  for (const shrine of activeShrines()) {
+    if (Math.hypot(shrine.x - state.player.x, shrine.y - state.player.y) <= labelDistance) {
+      drawWorldLabel(shrine.x, shrine.y - 26, "Shrine", "#f0d496");
+    }
+  }
+
+  for (const item of activeInteractables()) {
+    if (Math.hypot(item.x - state.player.x, item.y - state.player.y) > labelDistance) {
+      continue;
+    }
+    drawWorldLabel(item.x, item.y - 24, item.label, "#dce7cb");
+  }
+}
+
 function drawWorld() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   const camera = getCameraPosition();
@@ -1395,6 +1459,8 @@ function drawWorld() {
     ctx.arc(state.player.x, state.player.y, 30 + Math.sin(state.elapsed * 18) * 5, 0, Math.PI * 2);
     ctx.stroke();
   }
+
+  drawNearbyObjectLabels();
 
   drawPlayer();
 
