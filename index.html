@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wihan School Curse</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="shell">
+    <section class="frame">
+      <header class="topbar">
+        <div>
+          <h1>Wihan School Curse</h1>
+          <p>A 2D Thai school horror prototype</p>
+        </div>
+        <div class="stats" id="stats"></div>
+      </header>
+      <canvas id="game" width="960" height="540" aria-label="Game canvas"></canvas>
+      <section class="bottombar">
+        <div class="legend">
+          <span>WASD move</span>
+          <span>Shift run</span>
+          <span>E interact</span>
+          <span>Q ritual paper</span>
+          <span>M save notes</span>
+        </div>
+        <div class="message" id="message"></div>
+      </section>
+    </section>
+    <aside class="panel">
+      <h2>Premise</h2>
+      <p>
+        A Thai student is trapped inside a cursed public boarding school during a storm.
+        Familiar faces in the same uniform stalk the halls. Break the seal, survive the chase,
+        and decide what to do with the truth behind the ghost.
+      </p>
+      <h3>Core Loop</h3>
+      <ul>
+        <li>Explore connected school zones</li>
+        <li>Solve environmental seal puzzles</li>
+        <li>Manage noise and line-of-sight</li>
+        <li>Save only at shrines</li>
+        <li>Reach the finale and face the curse</li>
+      </ul>
+      <section class="objective-guide" aria-labelledby="objective-heading">
+        <h3 id="objective-heading">Current Objective</h3>
+        <p class="current-objective" id="current-objective" aria-live="polite"></p>
+        <button class="hint-button" id="hint-button" type="button">Show Hint</button>
+        <p class="hint" id="hint" aria-live="polite">Need a nudge? You can use this as often as you like.</p>
+      </section>
+      <h3>Goals</h3>
+      <ul id="goals"></ul>
+      <h3>Notes</h3>
+      <div class="notes" id="notes"></div>
+    </aside>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>
